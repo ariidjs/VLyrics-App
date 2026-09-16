@@ -1,3 +1,7 @@
+
+
+
+
 <div align="center">
 
 <img src="img/vlyrics-app-icon.png" alt="VLyrics Logo" width="120" height="120">
@@ -16,14 +20,7 @@
 
 <br>
 
-<p align="center">
-  <img src="img/1.png" width="49%" height ="60%" alt="VLyrics Notch Mode">
-  <img src="img/2.png" width="49%" height ="60%" alt="VLyrics Expanded">
-</p>
-<p align="center">
-  <img src="img/3.png" width="49%" height ="60%" alt="VLyrics Floating Mode">
-  <img src="img/4.png" width="49%" height ="60%" alt="VLyrics Player Sync">
-</p>
+https://github.com/user-attachments/assets/88f88811-1d6f-475d-8828-c7d0e3b3fe39
 <p align="center"><i>VLyrics adapting to your workspace: Notch mode, Expanded view, Floating widget, and Player Sync.</i></p>
 
 </div>
