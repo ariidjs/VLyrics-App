@@ -89,3 +89,11 @@ xattr -dr com.apple.quarantine /Applications/VLyrics.app
 ## Inspired by
 - [LyricsX](https://github.com/ddddxxx/LyricsX)
 => since this project doesn't not have development recently, i try to make this project.
+
+
+## Special Thanks To
+- [Apple](https://apple.com)
+- [LRCLib](https://lrclib.net) (Buy a coffee : [Buy Coffee](https://www.buymeacoffee.com/thangtran))
+- [Sparkle](https://github.com/sparkle-project/Sparkle)
+- [SkyLightWindow](https://github.com/Lakr233/SkyLightWindow)
+- [rtaudio](https://github.com/ZephyrCodesStuff/rtaudio)
