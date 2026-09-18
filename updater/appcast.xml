@@ -72,5 +72,27 @@
             </description>
             <enclosure url="https://ariidjs.github.io/VLyrics-App/artifacts/VLyrics.zip" length="4734707" type="application/octet-stream" sparkle:edSignature="QmkpZfRKts+hHhu7hyuz42Qy2j2VEaMsBcAJ0BHF+5a0f3PVv3PGIinwXrECeHf7apoNQsaCNS4R1KHF0MZhCQ=="/>
         </item>
+        <item>
+            <title>1.5.0</title>
+            <pubDate>Fri, 18 Sep 2026 14:49:33 +0700</pubDate>
+            <sparkle:version>7</sparkle:version>
+            <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<h2>v1.5.0 — VLyrics 🔥</h2>
+            <h3> VLyrics Changelog : </h3>
+            <ul>
+            <li><strong>Added Translation for the lyrics.🔥</li>
+            <li><strong>Added romanized lyrics for non-latin scripts.🔥</li>
+            <li><strong>Added click the lyrics to seek🔥</li>
+            <li><strong>Added scrollable lyrics on collapsed view for non syllable lyrics to make lyrics more readable❤️</li>
+            <li><strong>Added stepper for offset lyrics, now you dont need go to settings to find this✨</li>
+            <li><strong>Added scrollable lyrics for seek you favorite lines of the lyrics.</li>
+            <li><strong>Revamped the three button of the island</li>
+            <li><strong>Revamped the collapsed island view with color synced with artwork✨</li>
+            <li><strong>As always perfomance improvements✨</li>
+            </ul>]]>
+            </description>
+            <enclosure url="https://ariidjs.github.io/VLyrics-App/artifacts/VLyrics.zip" length="5343826" type="application/octet-stream" sparkle:edSignature="XpN0VHl5icXgwq5XZgonQsCxVtpLnM2ynWgqR9PP3mFr8zKuoBgujhmLJTUg5WtFXT1KhDES8LwpkjR8EIw2Cw=="/>
+        </item>
     </channel>
 </rss>
