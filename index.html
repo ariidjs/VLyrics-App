@@ -2,579 +2,1028 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VLyrics | Escape the Player</title>
-    <link rel="icon" type="image/png" href="img/vlyrics-app-icon.png">
-
-    <link rel="apple-touch-icon" href="img/vlyrics-app-icon.png">
-    <style>
-        :root {
-            --bg: #0a0a0c;
-            --text: #ffffff;
-            --muted: #666670;
-            --glass: rgba(255, 255, 255, 0.05);
-            --border: rgba(255, 255, 255, 0.1);
-            --accent: #ff2a5f;
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
-            scroll-behavior: smooth;
-        }
-
-        body {
-            background-color: var(--bg);
-            color: var(--text);
-            overflow-x: hidden;
-        }
-
-        /* Abstract Aurora Background */
-        .aurora {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            z-index: -2;
-            background: var(--bg);
-            overflow: hidden;
-        }
-
-        .aurora::before,
-        .aurora::after {
-            content: '';
-            position: absolute;
-            width: 80vw;
-            height: 80vw;
-            max-width: 600px;
-            max-height: 600px;
-            border-radius: 50%;
-            filter: blur(80px);
-            animation: float 20s infinite alternate;
-            opacity: 0.15;
-        }
-
-        .aurora::before {
-            background: #ff2a5f;
-            top: -10%;
-            left: -10%;
-        }
-
-        .aurora::after {
-            background: #5e5ce6;
-            bottom: -10%;
-            right: -10%;
-            animation-delay: -5s;
-        }
-
-        @keyframes float {
-            0% {
-                transform: translate(0, 0) scale(1);
-            }
-
-            100% {
-                transform: translate(10%, 10%) scale(1.2);
-            }
-        }
-
-        /* The Hero - Fake Player */
-        .hero {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            padding: 6rem 1rem 2rem;
-            /* Added padding for mobile breathing room */
-        }
-
-        .fake-player {
-            width: 100%;
-            max-width: 800px;
-            min-height: 400px;
-            background: rgba(20, 20, 25, 0.4);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            display: flex;
-            padding: 2rem;
-            filter: blur(8px) brightness(0.5);
-            transform: scale(0.95);
-            pointer-events: none;
-            z-index: -1;
-        }
-
-        .player-sidebar {
-            width: 200px;
-            border-right: 1px solid var(--border);
-            display: flex;
-            flex-direction: column;
-        }
-
-        .player-main {
-            flex: 1;
-            padding-left: 2rem;
-            display: flex;
-            flex-direction: column;
-            justify-content: flex-end;
-        }
-
-        .player-line {
-            height: 12px;
-            background: var(--glass);
-            border-radius: 6px;
-            margin-bottom: 1rem;
-            width: 60%;
-        }
-
-        .player-line.short {
-            width: 40%;
-        }
-
-        .player-line.long {
-            width: 80%;
-        }
-
-        /* THE STAR OF THE SHOW: The Fixed Notch */
-        .vlyrics-notch {
-            position: fixed;
-            top: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(10, 10, 12, 0.85);
-            backdrop-filter: blur(30px);
-            -webkit-backdrop-filter: blur(30px);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 30px;
-            min-height: 60px;
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            padding: 10px 20px;
-            gap: 12px;
-            z-index: 999;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
-            transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
-            width: auto;
-            max-width: 94vw;
-            /* Prevents overflow on mobile */
-            justify-content: center;
-        }
-
-        .notch-art {
-            width: 28px;
-            height: 28px;
-            flex-shrink: 0;
-            background: linear-gradient(135deg, #ff2a5f, #ff7b00);
-            border-radius: 8px;
-            box-shadow: 0 4px 10px rgba(255, 42, 95, 0.3);
-            animation: pulseArt 2s infinite alternate;
-        }
-
-        @keyframes pulseArt {
-            from {
-                box-shadow: 0 4px 10px rgba(255, 42, 95, 0.2);
-            }
-
-            to {
-                box-shadow: 0 4px 20px rgba(255, 42, 95, 0.6);
-            }
-        }
-
-        .notch-text-container {
-            overflow: hidden;
-            display: flex;
-            align-items: center;
-            min-width: 0;
-            flex: 1 1 auto;
-        }
-
-        .notch-text {
-            font-size: 1rem;
-            font-weight: 500;
-            color: var(--text);
-            white-space: nowrap;
-        }
-
-        .header-actions {
-            display: flex;
-            align-items: center;
-            gap: 0.6rem;
-            flex-shrink: 0;
-        }
-
-        .header-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 0.55rem 1rem;
-            border-radius: 999px;
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            background: rgba(255, 255, 255, 0.08);
-            color: var(--text);
-            text-decoration: none;
-            font-size: 0.95rem;
-            font-weight: 600;
-            white-space: nowrap;
-            transition: transform 0.2s ease, background 0.2s ease;
-        }
-
-        .header-btn:hover {
-            transform: scale(1.04);
-            background: rgba(255, 255, 255, 0.14);
-        }
-
-        .typing-cursor {
-            display: inline-block;
-            width: 2px;
-            height: 1em;
-            background-color: var(--text);
-            animation: blink 1s step-end infinite;
-            margin-left: 2px;
-        }
-
-        @keyframes blink {
-            50% {
-                opacity: 0;
-            }
-        }
-
-        /* Content Sections */
-        .section {
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            padding: 4rem 1.5rem;
-            position: relative;
-        }
-
-        .content-box {
-            max-width: 800px;
-            width: 100%;
-            opacity: 0;
-            transform: translateY(40px);
-            transition: all 1s ease;
-        }
-
-        .content-box.visible {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        h1 {
-            font-size: clamp(2.5rem, 8vw, 6rem);
-            font-weight: 800;
-            letter-spacing: -0.05em;
-            line-height: 1.1;
-            margin-bottom: 1.5rem;
-            background: linear-gradient(to bottom, #fff, #666);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .player-main h1 {
-            font-size: clamp(1.8rem, 5vw, 3rem);
-            text-align: left;
-            margin-bottom: 1rem;
-        }
-
-        p {
-            font-size: clamp(1.1rem, 4vw, 1.5rem);
-            color: var(--muted);
-            line-height: 1.6;
-            max-width: 600px;
-            margin: 0 auto 3rem;
-        }
-
-        .btn {
-            background: var(--text);
-            color: var(--bg);
-            padding: 1rem 2.5rem;
-            border-radius: 50px;
-            font-size: 1.1rem;
-            font-weight: 600;
-            text-decoration: none;
-            transition: transform 0.2s;
-            display: inline-block;
-            width: fit-content;
-        }
-
-        .btn:hover {
-            transform: scale(1.05);
-        }
-
-
-        .troubleshooting-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 1rem;
-            margin-top: 2rem;
-            text-align: left;
-        }
-
-        .trouble-card {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--border);
-            border-radius: 20px;
-            padding: 1.25rem;
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-        }
-
-        .trouble-card h3 {
-            font-size: 1.05rem;
-            margin-bottom: 0.75rem;
-            color: var(--text);
-        }
-
-        .trouble-card p {
-            font-size: 1rem;
-            line-height: 1.6;
-            margin: 0;
-            max-width: none;
-        }
-
-        .trouble-card ol {
-            margin: 0;
-            padding-left: 1.2rem;
-            color: var(--muted);
-        }
-
-        .trouble-card li {
-            font-size: 1rem;
-            line-height: 1.7;
-            margin-bottom: 0.65rem;
-        }
-
-        .trouble-card li:last-child {
-            margin-bottom: 0;
-        }
-
-        /* =========================================
-           MOBILE RESPONSIVENESS (Media Queries)
-           ========================================= */
-        @media (max-width: 768px) {
-            .fake-player {
-                flex-direction: column;
-                padding: 1.5rem;
-                min-height: auto;
-            }
-
-            .player-sidebar {
-                width: 100%;
-                border-right: none;
-                border-bottom: 1px solid var(--border);
-                padding-bottom: 1rem;
-                margin-bottom: 1rem;
-                flex-direction: row;
-                gap: 10px;
-            }
-
-            .player-sidebar .player-line {
-                margin-bottom: 0;
-                width: 30%;
-            }
-
-            .player-main {
-                padding-left: 0;
-            }
-
-            .vlyrics-notch {
-                min-height: 50px;
-                padding: 10px 15px;
-                top: 15px;
-                gap: 10px;
-            }
-
-            .notch-text {
-                font-size: 0.85rem;
-                /* Slightly smaller font for mobile screens */
-            }
-
-            .header-actions {
-                width: 100%;
-                justify-content: center;
-            }
-
-            .header-btn {
-                font-size: 0.85rem;
-                padding: 0.45rem 0.85rem;
-            }
-
-            /* Modify section padding to avoid overlapping the notch on small screens */
-            .section {
-                padding-top: 7rem;
-            }
-
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>VLyrics: Synced lyrics for macOS</title>
+  <meta name="description"
+    content="Word-by-word synced lyrics for macOS 26. Live in your MacBook notch, drag a Liquid Glass pill above your apps, or open a full lyrics stage with on-device translation.">
+  <link rel="canonical" href="https://vlyrics.ariidjsdev.site/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="VLyrics: Synced lyrics for macOS">
+  <meta property="og:description"
+    content="Word-by-word lyrics in your Mac's notch, floating over apps, or in a full lyrics window. Free for macOS 26.">
+  <meta property="og:url" content="https://vlyrics.ariidjsdev.site/">
+  <meta property="og:image" content="https://vlyrics.ariidjsdev.site/img/v16-hero-macbook.jpg">
+  <link rel="icon" type="image/png" href="img/vlyrics-app-icon.png">
+  <link rel="apple-touch-icon" href="img/vlyrics-app-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <script src="shader.js" defer></script>
+  <script src="particles.js" defer></script>
+  <script src="app.js" defer></script>
 </head>
 
-<body>
+<body data-mood="horizon">
+  <a class="skip-link" href="#main">Skip to content</a>
 
-    <div class="aurora"></div>
+  <!-- Top floating bar anchored by the live morphing VLyrics Dynamic Island -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="VLyrics home">
+        <img class="brand-icon" src="img/vlyrics-app-icon.png" alt="" width="32" height="32" decoding="async">
+        <span class="brand-name">VLyrics</span>
+      </a>
 
-    <div class="vlyrics-notch" id="notch">
-        <div class="notch-art"></div>
-        <div class="notch-text-container">
-            <span class="notch-text" id="dynamic-lyric"></span><span class="typing-cursor"></span>
+      <!-- Living Dynamic Island mini-player / mood switcher (glassmorphism slot 1 of 2) -->
+      <div class="top-island-wrap">
+        <div class="top-island" id="top-island" data-expanded="false">
+          <button type="button" class="top-island-trigger" id="top-island-trigger" aria-expanded="false"
+            aria-controls="top-island-panel" aria-label="Expand live lyric island preview">
+            <img class="island-thumb" id="nav-art" src="img/v16-art-horizon.jpg" alt="" width="24" height="24"
+              decoding="async">
+            <span class="island-ticker" id="nav-ticker">Every word right on cue</span>
+            <span class="eq-bars" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span>
+            </span>
+          </button>
+
+          <div class="top-island-panel" id="top-island-panel" hidden>
+            <div class="island-panel-head">
+              <img class="island-panel-art" id="nav-panel-art" src="img/v16-art-horizon.jpg" alt="" width="44"
+                height="44" decoding="async">
+              <div class="island-panel-meta">
+                <p class="island-panel-title" id="nav-panel-title">Midnight Horizon</p>
+                <p class="island-panel-sub" id="nav-panel-sub">Sample Track · Live shader</p>
+              </div>
+              <div class="island-panel-transport">
+                <button type="button" class="icon-btn" data-seek="prev" aria-label="Previous sample line">
+                  <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                    <path d="M3.5 3.5v9M12.5 3.5 6.2 8l6.3 4.5V3.5Z" fill="currentColor"></path>
+                  </svg>
+                </button>
+                <button type="button" class="icon-btn icon-btn-solid" data-play-toggle aria-pressed="false"
+                  aria-label="Pause sample playback">
+                  <svg class="ic-pause" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                    <rect x="3.5" y="3" width="3" height="10" rx="1" fill="currentColor"></rect>
+                    <rect x="9.5" y="3" width="3" height="10" rx="1" fill="currentColor"></rect>
+                  </svg>
+                  <svg class="ic-play" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                    <path d="M4.5 3.2 13 8l-8.5 4.8V3.2Z" fill="currentColor"></path>
+                  </svg>
+                </button>
+                <button type="button" class="icon-btn" data-seek="next" aria-label="Next sample line">
+                  <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                    <path d="M12.5 3.5v9M3.5 3.5 9.8 8l-6.3 4.5V3.5Z" fill="currentColor"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="island-panel-moods" role="group" aria-label="Particle and shader mood">
+              <button type="button" class="mood-pill is-active" data-mood-pick="horizon" aria-pressed="true">
+                <span class="swatch swatch-horizon" aria-hidden="true"></span>
+                <span>Horizon</span>
+              </button>
+              <button type="button" class="mood-pill" data-mood-pick="afterglow" aria-pressed="false">
+                <span class="swatch swatch-afterglow" aria-hidden="true"></span>
+                <span>Afterglow</span>
+              </button>
+              <button type="button" class="mood-pill" data-mood-pick="kaze" aria-pressed="false">
+                <span class="swatch swatch-kaze" aria-hidden="true"></span>
+                <span>Kaze</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <div class="header-actions">
-            <a href="#how-to-use" class="header-btn">How to Use</a>
-            <a href="https://github.com/ariidjs/VLyrics-App" class="header-btn" target="_blank"
-                rel="noopener noreferrer">GitHub</a>
-        </div>
+      </div>
+
+      <div class="topbar-right">
+        <nav class="site-nav" aria-label="Primary">
+          <a href="#surfaces">Surfaces</a>
+          <a href="#styles">Styles</a>
+          <a href="#reel">Film</a>
+          <a href="#install">Install</a>
+        </nav>
+
+        <button type="button" class="icon-btn motion-btn" id="motion-toggle" aria-pressed="false"
+          aria-label="Pause preview motion" title="Pause or resume motion">
+          <svg class="ic-pause" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <rect x="3" y="2.5" width="3.5" height="11" rx="1" fill="currentColor"></rect>
+            <rect x="9.5" y="2.5" width="3.5" height="11" rx="1" fill="currentColor"></rect>
+          </svg>
+          <svg class="ic-play" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M4 2.8a.6.6 0 0 1 .9-.52l8.5 5.2a.6.6 0 0 1 0 1.04l-8.5 5.2A.6.6 0 0 1 4 13.2V2.8Z"
+              fill="currentColor"></path>
+          </svg>
+        </button>
+
+        <a class="btn-pill-white top-dl"
+          href="https://github.com/ariidjs/VLyrics-App/releases/latest/download/VLyrics.dmg">Download</a>
+
+        <button type="button" class="btn-tonal menu-toggle" id="menu-toggle" aria-expanded="false"
+          aria-controls="mobile-nav">
+          <svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true">
+            <path d="M2.5 5.5h13M2.5 9h13M2.5 12.5h13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            </path>
+          </svg>
+          <span>Menu</span>
+        </button>
+      </div>
     </div>
 
-    <section class="hero section" data-lyric="🎵 Scroll to see VLyrics in action...">
-        <div class="fake-player">
-            <div class="player-sidebar">
-                <div class="player-line"></div>
-                <div class="player-line short"></div>
-                <div class="player-line"></div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile" hidden>
+      <div class="mobile-nav-inner">
+        <a href="#surfaces">Three surfaces</a>
+        <a href="#styles">Syllable studio</a>
+        <a href="#reel">34s demo film</a>
+        <a href="#languages">International lyrics</a>
+        <a href="#craft">Players and privacy</a>
+        <a href="#install">Install and troubleshooting</a>
+        <a class="btn-pill-white mobile-dl"
+          href="https://github.com/ariidjs/VLyrics-App/releases/latest/download/VLyrics.dmg">Download for macOS</a>
+      </div>
+    </nav>
+
+    <div class="scroll-rail" aria-hidden="true">
+      <div class="scroll-bar" id="scroll-bar"></div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 1. Interactive Particle Lyric Morph Hero + Real macOS 26 Stage -->
+    <section class="hero" id="top">
+      <div class="shader-backdrop hero-shader" aria-hidden="true">
+        <canvas class="warp-canvas" id="warp-hero" data-seed="1.8" data-speed="0.75"></canvas>
+        <div class="shader-scrim hero-scrim"></div>
+      </div>
+
+      <!-- Full-bleed interactive particle sculpture canvas -->
+      <div class="particle-hero-wrap">
+        <canvas class="particle-canvas" id="particle-hero-canvas"
+          aria-label="Interactive particle sculpture spelling VLyrics phrases. Sweep cursor to swirl or click to fire a beat pulse."></canvas>
+        <p class="particle-gesture-hint mono" aria-hidden="true">
+          SWEEP TO SWIRL · CLICK FOR BEAT PULSE
+        </p>
+      </div>
+
+      <!-- Interactive morph word switcher + type-your-own lyric input -->
+      <div class="container hero-content">
+        <div class="morph-bar">
+          <div class="morph-chapters" role="group" aria-label="Particle lyric chapters">
+            <button type="button" class="morph-pill is-active" data-morph-idx="0" aria-pressed="true">VLYRICS</button>
+            <button type="button" class="morph-pill" data-morph-idx="1" aria-pressed="false">NOTCH</button>
+            <button type="button" class="morph-pill" data-morph-idx="2" aria-pressed="false">120 HZ</button>
+            <button type="button" class="morph-pill" data-morph-idx="3" aria-pressed="false" lang="ja">静かな風</button>
+            <button type="button" class="morph-pill" data-morph-idx="4" aria-pressed="false">100% FREE</button>
+          </div>
+
+          <form class="morph-form" id="morph-form">
+            <label class="morph-label" for="morph-input">Try a lyric</label>
+            <input class="morph-input" id="morph-input" type="text" maxlength="12" placeholder="Type any word..."
+              autocomplete="off">
+            <button type="submit" class="btn-tonal morph-submit">Morph</button>
+          </form>
+        </div>
+
+        <h1 class="hero-title">Every lyric, right on the beat.</h1>
+        <p class="hero-lead" id="particle-caption" aria-live="polite">
+          Word-by-word lyrics in your MacBook notch, floating in Liquid Glass, or filling a dedicated stage.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn-pill-white btn-lg magnetic"
+            href="https://github.com/ariidjs/VLyrics-App/releases/latest/download/VLyrics.dmg">
+            <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true">
+              <path d="M9 3v8.5m0 0-3.25-3.25M9 11.5l3.25-3.25M3.5 14.5h11" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" fill="none"></path>
+            </svg>
+            <span>Download for macOS</span>
+          </a>
+          <button type="button" class="btn-tonal btn-lg" id="watch-film-btn">
+            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+              <path d="M4 2.8a.6.6 0 0 1 .9-.52l8.5 5.2a.6.6 0 0 1 0 1.04l-8.5 5.2A.6.6 0 0 1 4 13.2V2.8Z"
+                fill="currentColor"></path>
+            </svg>
+            <span>Watch Video</span>
+          </button>
+        </div>
+
+        <p class="hero-meta">Free to use · macOS 26.0 (Tahoe) or later · Version 1.6.0 · In App Automatic updates
+        </p>
+
+        <div class="hero-mood-row" role="group" aria-label="Switch particle and BaseWarp shader palette">
+          <span class="hero-mood-label">Particle &amp; shader mood:</span>
+          <button type="button" class="mood-pill is-active" data-mood-pick="horizon" aria-pressed="true">
+            <span class="swatch swatch-horizon" aria-hidden="true"></span>
+            <span>Midnight Horizon</span>
+          </button>
+          <button type="button" class="mood-pill" data-mood-pick="afterglow" aria-pressed="false">
+            <span class="swatch swatch-afterglow" aria-hidden="true"></span>
+            <span>Midnight City</span>
+          </button>
+          <button type="button" class="mood-pill" data-mood-pick="kaze" aria-pressed="false">
+            <span class="swatch swatch-kaze" aria-hidden="true"></span>
+            <span>Kaze no Yoru</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="container hero-stage-wrap">
+        <figure class="hero-stage" id="hero-stage">
+          <div class="hero-bezel">
+            <img src="img/v16-hero-macbook.jpg"
+              alt="VLyrics 1.6.0 running on macOS 26 showing the expanded Music Island with Metal fluid artwork shader, the centered Window Mode lyrics stage, and the translucent Liquid Glass floating pill"
+              width="1528" height="955" fetchpriority="high" decoding="async">
+          </div>
+          <figcaption class="hero-stage-bar">
+            <span>All three surfaces running together on macOS 26 Tahoe.</span>
+            <button type="button" class="text-action" data-lightbox-src="img/v16-hero-macbook.jpg"
+              data-lightbox-alt="VLyrics 1.6.0 showing Music Island, Window Mode, and Floating Lyrics on macOS 26"
+              data-lightbox-caption="VLyrics 1.6.0 on macOS 26: expanded Music Island, Window Mode, and Liquid Glass Floating Lyrics.">
+              Inspect full size
+            </button>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 2. Pinned Sticky Depth-of-Field Kinetic Lyric Story -->
+    <section class="story-track" id="story" aria-labelledby="story-heading">
+      <div class="story-sticky">
+        <div class="container story-inner">
+          <h2 class="sr-only" id="story-heading">Why VLyrics exists</h2>
+          <ol class="story-lines" id="story-lines">
+            <li class="story-line" data-story-idx="0">Music players hide the words inside bulky windows.</li>
+            <li class="story-line" data-story-idx="1">VLyrics reads what plays on your Mac and lands each line on the
+              beat.</li>
+            <li class="story-line" data-story-idx="2">Run one surface or all three while you code, write, or browse.
+            </li>
+            <li class="story-line" data-story-idx="3">You already pay for the stream. The lyrics stay free.</li>
+          </ol>
+          <div class="story-meter" aria-hidden="true">
+            <span class="mono" id="story-time">0:00</span>
+            <div class="story-meter-track">
+              <div class="story-meter-fill" id="story-meter-fill"></div>
             </div>
-            <div class="player-main">
-                <h1>Music players lock lyrics away.</h1>
-                <div class="player-line long"></div>
-                <div class="player-line"></div>
-                <div class="player-line short"></div>
+            <span class="mono">0:12</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Pinned Sticky Scroll-Choreographed 3-Surface macOS Stage -->
+    <section class="surfaces-track" id="surfaces" aria-labelledby="surfaces-heading">
+      <div class="surfaces-sticky">
+        <div class="container surfaces-inner">
+          <div class="surfaces-top">
+            <div>
+              <p class="eyebrow-mono">01 / Display surfaces</p>
+              <h2 id="surfaces-heading">Three surfaces. One rhythm.</h2>
             </div>
+
+            <div class="chapter-tabs" role="tablist" aria-label="Display surfaces">
+              <button type="button" class="chapter-tab" role="tab" aria-selected="true" data-chapter="0">
+                <span class="mono ch-num">01</span>
+                <span>Music Island</span>
+                <span class="ch-prog" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter="1" tabindex="-1">
+                <span class="mono ch-num">02</span>
+                <span>Floating Lyrics</span>
+                <span class="ch-prog" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="chapter-tab" role="tab" aria-selected="false" data-chapter="2" tabindex="-1">
+                <span class="mono ch-num">03</span>
+                <span>Window Mode</span>
+                <span class="ch-prog" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Single pinned macOS 26 desktop monitor that cross-morphs across all 3 surfaces -->
+          <div class="mac-monitor" id="mac-monitor" data-active-surface="island">
+            <div class="mac-camera" id="mac-camera">
+              <img class="mac-wallpaper" src="img/v16-tahoe-bg.jpg" alt="" width="1600" height="900" loading="lazy"
+                decoding="async">
+              <div class="mac-wallpaper-vignette" aria-hidden="true"></div>
+
+              <div class="mac-menubar" aria-hidden="true">
+                <span class="mb-bold">VLyrics</span>
+                <span>File</span>
+                <span>Edit</span>
+                <span>Window</span>
+                <span class="mb-spacer"></span>
+                <span>9:41 AM</span>
+              </div>
+
+              <!-- Surface A: Live WebGL Music Island -->
+              <div class="surface-layer layer-island" id="layer-island">
+                <div class="demo-island is-expanded" id="demo-island" data-clean="0">
+                  <canvas class="warp-canvas" id="warp-island" data-seed="4.2" data-speed="1.15"
+                    aria-hidden="true"></canvas>
+                  <div class="demo-island-scrim" aria-hidden="true"></div>
+
+                  <div class="demo-island-collapsed">
+                    <img class="island-thumb" data-mood-art src="img/v16-art-horizon.jpg" alt="" width="24" height="24"
+                      decoding="async">
+                    <span class="demo-collapsed-lyric" data-live-curr>Every word right on cue</span>
+                    <span class="eq-bars" aria-hidden="true">
+                      <span></span><span></span><span></span><span></span>
+                    </span>
+                  </div>
+
+                  <div class="demo-island-body">
+                    <div class="di-left">
+                      <div class="di-track">
+                        <img class="di-art" data-mood-art src="img/v16-art-horizon.jpg" alt="" width="56" height="56"
+                          decoding="async">
+                        <div>
+                          <p class="di-title" data-mood-title>Midnight Horizon</p>
+                          <p class="di-artist" data-mood-artist>Sample Track</p>
+                        </div>
+                      </div>
+                      <div class="di-scrub" aria-hidden="true">
+                        <div class="di-scrub-fill" data-live-scrub></div>
+                      </div>
+                      <div class="di-controls">
+                        <button type="button" class="icon-btn icon-btn-ghost" data-seek="prev"
+                          aria-label="Previous line">
+                          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                            <path d="M3.5 3.5v9M12.5 3.5 6.2 8l6.3 4.5V3.5Z" fill="currentColor"></path>
+                          </svg>
+                        </button>
+                        <button type="button" class="icon-btn icon-btn-solid" data-play-toggle aria-pressed="false"
+                          aria-label="Pause playback">
+                          <svg class="ic-pause" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                            <rect x="3.5" y="3" width="3" height="10" rx="1" fill="currentColor"></rect>
+                            <rect x="9.5" y="3" width="3" height="10" rx="1" fill="currentColor"></rect>
+                          </svg>
+                          <svg class="ic-play" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                            <path d="M4.5 3.2 13 8l-8.5 4.8V3.2Z" fill="currentColor"></path>
+                          </svg>
+                        </button>
+                        <button type="button" class="icon-btn icon-btn-ghost" data-seek="next" aria-label="Next line">
+                          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                            <path d="M12.5 3.5v9M3.5 3.5 9.8 8l-6.3 4.5V3.5Z" fill="currentColor"></path>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="di-lyrics" aria-label="Clickable synced lyrics">
+                      <button type="button" class="seek-line" data-line="0">City lights begin to fade</button>
+                      <button type="button" class="seek-line is-current" data-line="1">Every word right on cue</button>
+                      <button type="button" class="seek-line" data-line="2">Hold the rhythm through the night</button>
+                      <button type="button" class="seek-line" data-line="3">Chasing echoes in the glow</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Surface B: Draggable Liquid Glass Floating Lyrics (glassmorphism slot 2 of 2) -->
+              <div class="surface-layer layer-floating" id="layer-floating">
+                <div class="floating-pill is-glass" id="floating-pill" role="region"
+                  aria-label="Draggable floating lyrics preview">
+                  <p class="fp-curr" data-live-curr>Every word right on cue</p>
+                  <p class="fp-next" data-live-next>Hold the rhythm through the night</p>
+                  <span class="fp-hint" id="fp-hint">Drag me anywhere on screen</span>
+                </div>
+              </div>
+
+              <!-- Surface C: Live WebGL Window Mode -->
+              <div class="surface-layer layer-window" id="layer-window">
+                <div class="demo-window" id="demo-window">
+                  <canvas class="warp-canvas" id="warp-window" data-seed="7.6" data-speed="0.95"
+                    data-warp-mode="animated" aria-hidden="true"></canvas>
+                  <div class="demo-window-scrim" aria-hidden="true"></div>
+
+                  <div class="dw-grid">
+                    <div class="dw-left">
+                      <img class="dw-art" data-mood-art src="img/v16-art-horizon.jpg" alt="" width="200" height="200"
+                        decoding="async">
+                      <p class="dw-title" data-mood-title>Midnight Horizon</p>
+                      <p class="dw-artist" data-mood-artist>Sample Track</p>
+                      <div class="di-scrub" aria-hidden="true">
+                        <div class="di-scrub-fill" data-live-scrub></div>
+                      </div>
+                      <div class="di-controls">
+                        <button type="button" class="icon-btn icon-btn-ghost" data-seek="prev"
+                          aria-label="Previous line">
+                          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                            <path d="M3.5 3.5v9M12.5 3.5 6.2 8l6.3 4.5V3.5Z" fill="currentColor"></path>
+                          </svg>
+                        </button>
+                        <button type="button" class="icon-btn icon-btn-solid" data-play-toggle aria-pressed="false"
+                          aria-label="Pause playback">
+                          <svg class="ic-pause" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                            <rect x="3.5" y="3" width="3" height="10" rx="1" fill="currentColor"></rect>
+                            <rect x="9.5" y="3" width="3" height="10" rx="1" fill="currentColor"></rect>
+                          </svg>
+                          <svg class="ic-play" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                            <path d="M4.5 3.2 13 8l-8.5 4.8V3.2Z" fill="currentColor"></path>
+                          </svg>
+                        </button>
+                        <button type="button" class="icon-btn icon-btn-ghost" data-seek="next" aria-label="Next line">
+                          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                            <path d="M12.5 3.5v9M3.5 3.5 9.8 8l-6.3 4.5V3.5Z" fill="currentColor"></path>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="dw-lyrics" aria-label="Window Mode clickable lyrics">
+                      <button type="button" class="seek-line seek-line-lg" data-line="0">City lights begin to
+                        fade</button>
+                      <button type="button" class="seek-line seek-line-lg is-current" data-line="1">Every word right on
+                        cue</button>
+                      <button type="button" class="seek-line seek-line-lg" data-line="2">Hold the rhythm through the
+                        night</button>
+                      <button type="button" class="seek-line seek-line-lg" data-line="3">Chasing echoes in the
+                        glow</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Context controls & description bar directly below the pinned monitor -->
+          <div class="surfaces-foot">
+            <div class="surfaces-copy">
+              <p class="surfaces-desc" id="surfaces-desc">
+                Morphs out of your MacBook notch (M1 to M5 Pro, M2 to M5 Air) or top menu bar with the real-time Metal
+                fluid artwork shader, inline offset stepper, shuffle and repeat, and optional lock-screen display.
+              </p>
+              <button type="button" class="text-action" id="surface-capture-btn"
+                data-lightbox-src="img/v16-island-expanded.jpg"
+                data-lightbox-alt="Expanded Music Island running natively on macOS 26"
+                data-lightbox-caption="Expanded Music Island on macOS 26 with real-time Metal fluid artwork shader.">
+                View raw macOS 26 capture
+              </button>
+            </div>
+
+            <div class="surfaces-tools">
+              <div class="tool-group" id="tools-island">
+                <button type="button" class="btn-tonal" id="toggle-island-size" aria-pressed="true">Collapse to
+                  notch</button>
+                <button type="button" class="btn-tonal" id="toggle-island-shader" aria-pressed="true">Metal shader:
+                  On</button>
+              </div>
+
+              <div class="tool-group" id="tools-floating" hidden>
+                <div class="pill-switch" role="group" aria-label="Floating background">
+                  <button type="button" class="ps-btn is-active" data-float-bg="glass" aria-pressed="true">Liquid
+                    Glass</button>
+                  <button type="button" class="ps-btn" data-float-bg="black" aria-pressed="false">Clean Black</button>
+                  <button type="button" class="ps-btn" data-float-bg="text" aria-pressed="false">Text Only</button>
+                </div>
+                <button type="button" class="btn-tonal" id="toggle-float-hide" aria-pressed="false">Test hover
+                  auto-hide</button>
+              </div>
+
+              <div class="tool-group" id="tools-window" hidden>
+                <div class="pill-switch" role="group" aria-label="Window background">
+                  <button type="button" class="ps-btn is-active" data-win-bg="animated"
+                    aria-pressed="true">Animated</button>
+                  <button type="button" class="ps-btn" data-win-bg="reactive"
+                    aria-pressed="false">Audio-Reactive</button>
+                  <button type="button" class="ps-btn" data-win-bg="static" aria-pressed="false">Static</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
+      </div>
     </section>
 
-    <section class="section" id="how-to-use" data-lyric="🛠️ Set it up in seconds.">
-        <div class="content-box">
-            <h1>How to use VLyrics.</h1>
-            <p>Download the app, launch it while your music is playing, then keep the floating lyrics bar above your
-                workflow while you code, design, or browse.</p>
+    <!-- 4. Full-Bleed Live Syllable Motion Studio + 4-Lane Compare Mode -->
+    <section class="studio" id="styles" aria-labelledby="styles-heading">
+      <div class="shader-backdrop studio-shader" aria-hidden="true">
+        <canvas class="warp-canvas" id="warp-studio" data-seed="11.4" data-speed="1.05"
+          data-warp-mode="reactive"></canvas>
+        <div class="shader-scrim studio-scrim"></div>
+      </div>
+
+      <div class="container studio-inner">
+        <div class="studio-head">
+          <p class="eyebrow-mono">02 / Syllable motion</p>
+          <h2 id="styles-heading">Four ways lyrics move.</h2>
         </div>
+
+        <div class="studio-stage" id="syllable-stage" data-style="spicy">
+          <div id="syllable-stage-inner">
+            <p class="syl-context" id="syl-prev">City lights begin to fade</p>
+            <div class="syl-active-line" id="syl-active-line" aria-label="Active sample lyric line"></div>
+            <p class="syl-context" id="syl-next">Hold the rhythm through the night</p>
+          </div>
+
+          <!-- Synchronized 4-lane comparison view -->
+          <div class="compare-lanes" id="compare-lanes" hidden
+            aria-label="All four syllable styles running simultaneously">
+            <div class="compare-row" data-style="spicy">
+              <span class="mono compare-tag">Spicy</span>
+              <div class="compare-line" data-lane="spicy"></div>
+            </div>
+            <div class="compare-row" data-style="sweep">
+              <span class="mono compare-tag">Sweep</span>
+              <div class="compare-line" data-lane="sweep"></div>
+            </div>
+            <div class="compare-row" data-style="spotlight">
+              <span class="mono compare-tag">Spotlight</span>
+              <div class="compare-line" data-lane="spotlight"></div>
+            </div>
+            <div class="compare-row" data-style="minimal">
+              <span class="mono compare-tag">Minimal</span>
+              <div class="compare-line" data-lane="minimal"></div>
+            </div>
+          </div>
+
+          <div class="interlude-cue" id="interlude-cue" hidden>
+            <div class="breathing-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <p class="interlude-note">Breathing dots mark intros and instrumental breaks until the next vocal line.</p>
+          </div>
+        </div>
+
+        <!-- Real-time animated spectrum horizon -->
+        <canvas class="spectrum-canvas" id="spectrum-canvas" width="960" height="72" aria-hidden="true"></canvas>
+
+        <!-- Floating borderless control dock -->
+        <div class="studio-dock">
+          <div class="pill-switch" role="tablist" aria-label="Syllable animation styles">
+            <button type="button" class="ps-btn is-active" role="tab" aria-selected="true"
+              data-syl="spicy">Spicy</button>
+            <button type="button" class="ps-btn" role="tab" aria-selected="false" data-syl="sweep"
+              tabindex="-1">Sweep</button>
+            <button type="button" class="ps-btn" role="tab" aria-selected="false" data-syl="spotlight"
+              tabindex="-1">Spotlight</button>
+            <button type="button" class="ps-btn" role="tab" aria-selected="false" data-syl="minimal"
+              tabindex="-1">Minimal</button>
+          </div>
+
+          <div class="offset-pill" role="group" aria-label="Sample lyrics offset">
+            <button type="button" class="step-btn" id="offset-dec" aria-label="Shift lyrics earlier by 0.1 seconds">
+              <svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
+                <path d="M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+            </button>
+            <output class="mono offset-val" id="offset-value" for="offset-dec offset-inc">0.0s</output>
+            <button type="button" class="step-btn" id="offset-inc" aria-label="Shift lyrics later by 0.1 seconds">
+              <svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
+                <path d="M2.5 7h9M7 2.5v9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+              </svg>
+            </button>
+          </div>
+
+          <button type="button" class="btn-tonal" id="toggle-compare" aria-pressed="false">Compare all 4</button>
+          <button type="button" class="btn-tonal" id="toggle-studio-clean" aria-pressed="false">Clean black</button>
+          <button type="button" class="btn-tonal" id="toggle-interlude" aria-pressed="false">Interlude dots</button>
+        </div>
+
+        <p class="studio-desc" id="syl-desc">
+          Spicy: character wave with soft luminous bloom on each active word.
+        </p>
+      </div>
     </section>
 
-    <section class="section" data-lyric="✨ Always above your workflow.">
-        <div class="content-box">
-            <h1>Always on top.</h1>
-            <p>VLyrics breaks out of the app. It sits elegantly over your entire screen, whether you're coding in Xcode,
-                designing, or browsing.</p>
+    <!-- 5. Embedded 34-Second Real Demo Film -->
+    <section class="section reel" id="reel" aria-labelledby="reel-heading">
+      <div class="container">
+        <div class="reel-head">
+          <div>
+            <p class="eyebrow-mono">03 / In motion on macOS 26</p>
+            <h2 id="reel-heading">Watch what's new on VLyrics.</h2>
+          </div>
+          <p class="section-intro">
+            Captured straight from the Mac build: Music Island expansion, Liquid Glass translucency, Window Mode mesh
+            gradients, Available Lyrics picker, and live Settings previews.
+          </p>
         </div>
+
+        <div class="reel-player" id="reel-player">
+          <video class="reel-video" id="reel-video" src="img/v16-demo.mp4" poster="img/v16-hero-macbook.jpg"
+            width="1280" height="720" muted playsinline loop preload="metadata"
+            aria-label="VLyrics 1.6.0 walkthrough video on macOS 26"></video>
+
+          <button type="button" class="reel-big-play" id="reel-big-play" aria-label="Play 34-second demo video">
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+              <path d="M6.5 4.8a1 1 0 0 1 1.5-.86l12 7.2a1 1 0 0 1 0 1.72l-12 7.2a1 1 0 0 1-1.5-.86V4.8Z"
+                fill="currentColor"></path>
+            </svg>
+          </button>
+
+          <div class="reel-bar">
+            <button type="button" class="icon-btn icon-btn-solid" id="reel-toggle" aria-pressed="false"
+              aria-label="Play demo video">
+              <svg class="ic-pause" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                <rect x="3.5" y="3" width="3" height="10" rx="1" fill="currentColor"></rect>
+                <rect x="9.5" y="3" width="3" height="10" rx="1" fill="currentColor"></rect>
+              </svg>
+              <svg class="ic-play" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                <path d="M4.5 3.2 13 8l-8.5 4.8V3.2Z" fill="currentColor"></path>
+              </svg>
+            </button>
+            <label class="reel-scrub-label mono" for="reel-scrub">Seek</label>
+            <input class="reel-scrub" type="range" id="reel-scrub" min="0" max="100" step="0.1" value="0">
+            <span class="mono reel-time" id="reel-time">0:00 / 0:34</span>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <section class="section" data-lyric="🚀 Bypassing player API limits natively...">
-        <div class="content-box">
-            <h1>Zero limits.</h1>
-            <p>Streaming platforms restrict API calls and hide lyrics behind clunky interfaces. VLyrics pulls lyrics
-                independently so you never miss a beat.</p>
+    <!-- 6. International Lyrics & On-Device Translation -->
+    <section class="section languages" id="languages" aria-labelledby="languages-heading">
+      <div class="container lang-grid">
+        <div class="lang-stage-box">
+          <div class="lang-stage" id="lang-stage" data-mode="romanized">
+            <p class="lang-primary" id="lang-primary" lang="ja">静かな風が吹く</p>
+            <p class="lang-secondary" id="lang-secondary">Shizuka na kaze ga fuku</p>
+            <div class="pill-switch lang-lines" role="group" aria-label="Sample Japanese lines">
+              <button type="button" class="ps-btn is-active" data-jp="0" aria-pressed="true">01</button>
+              <button type="button" class="ps-btn" data-jp="1" aria-pressed="false">02</button>
+              <button type="button" class="ps-btn" data-jp="2" aria-pressed="false">03</button>
+            </div>
+          </div>
+          <p class="lang-note">Automatically detects right-to-left scripts so Sweep fills from trailing to leading edge.
+          </p>
         </div>
+
+        <div class="lang-copy">
+          <p class="eyebrow-mono">04 / International lyrics</p>
+          <h2 id="languages-heading">Sing along in any script.</h2>
+          <p class="section-intro">
+            Add phonetic reading or translated lines beneath Japanese, Korean, Chinese, and other non-Latin songs.
+            Translation runs locally through Apple Translation once macOS downloads the language pack.
+          </p>
+
+          <div class="lang-list" role="tablist" aria-label="Secondary lyrics display mode">
+            <button type="button" class="lang-row" role="tab" aria-selected="false" data-lang-mode="original"
+              tabindex="-1">
+              <span class="lang-row-title">Original Only</span>
+              <span class="lang-row-desc">Show lyrics strictly in their original script.</span>
+            </button>
+            <button type="button" class="lang-row" role="tab" aria-selected="true" data-lang-mode="romanized">
+              <span class="lang-row-title">Original + Romanization</span>
+              <span class="lang-row-desc">Phonetic reading beneath the active line, configurable per surface.</span>
+            </button>
+            <button type="button" class="lang-row" role="tab" aria-selected="false" data-lang-mode="translation"
+              tabindex="-1">
+              <span class="lang-row-title">Original + Translation</span>
+              <span class="lang-row-desc">On-device Apple Translation with zero API keys or external servers.</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <section class="section" data-lyric="💸 Free forever.">
-        <div class="content-box">
-            <h1>100% Free.</h1>
-            <p>You pay for the music subscription. You shouldn't have to pay a premium just to read the lyrics. Built
-                for the community, free forever.</p>
-            <br>
-            <a href="https://github.com/ariidjs/VLyrics-App/releases/latest/download/VLyrics.dmg" class="btn">Download
-                for macOS</a>
+    <!-- 7. Under the Hood: Borderless Showcase + Settings Switcher + Players/Privacy Ledger -->
+    <section class="section craft" id="craft" aria-labelledby="craft-heading">
+      <div class="container">
+        <div class="craft-head">
+          <p class="eyebrow-mono">05 / Under the hood</p>
+          <h2 id="craft-heading">Accurate matching. Native Mac controls.</h2>
         </div>
-    </section>
 
-    <section class="section" id="troubleshooting" data-lyric="🧩 Fix common issues fast.">
-        <div class="content-box">
-            <h1>Troubleshooting.</h1>
-            <p>If VLyrics is not behaving the way you expect, try these quick fixes before reinstalling or giving up.
+        <div class="showcase-row reveal">
+          <div class="showcase-media tilt-card">
+            <button type="button" class="zoom-btn" data-lightbox-src="img/v16-available-lyrics.jpg"
+              data-lightbox-alt="Window Mode with the redesigned Available Lyrics drawer showing Syllable and Synced entries"
+              data-lightbox-caption="Redesigned Available Lyrics picker puts syllable-timed entries first for one-click switching.">
+              <img src="img/v16-available-lyrics.jpg"
+                alt="Window Mode with the redesigned Available Lyrics drawer showing Syllable and Synced entries"
+                width="1440" height="874" loading="lazy" decoding="async">
+            </button>
+          </div>
+          <div class="showcase-copy">
+            <ul class="clean-list">
+              <li>Switch between every synced or syllable-timed candidate in one click.</li>
+              <li>Remembered selections live in an on-device cache shared across players, with Clear Storage built in.
+              </li>
+              <li>Strips leading metadata credits before the first lyric line and lets you click any line to seek.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="showcase-row showcase-row-flip reveal">
+          <div class="showcase-copy">
+            <h3>System Settings that update live.</h3>
+            <p>
+              Built with native macOS split-view navigation and grouped forms across General, Floating Lyrics, Music
+              Island, Window View, and About. Tweak custom lyric text color, opacity, syllable style, or target monitor
+              and preview the change immediately.
             </p>
-            <div class="troubleshooting-grid">
-                <div class="trouble-card">
-                    <h3>Lyrics are not showing</h3>
-                    <p>Make sure your music is already playing, then give VLyrics a moment to detect the current track.
-                        Reopening the app can also refresh detection.</p>
-                </div>
-                <div class="trouble-card">
-                    <h3>Wrong song or stale lyrics</h3>
-                    <p>Pause and resume playback, or skip to the next track and back again. This usually forces a clean
-                        refresh of the current song data.</p>
-                </div>
-                <div class="trouble-card">
-                    <h3>Floating bar is missing</h3>
-                    <p>Check whether the app opened behind another window or on a different desktop space. Reopen
-                        VLyrics and bring it to the front.</p>
-                </div>
-                <div class="trouble-card">
-                    <h3>App feels stuck</h3>
-                    <p>Quit VLyrics completely and launch it again. If the issue continues, download the latest build
-                        from GitHub to make sure you are on the newest version.</p>
-                </div>
-                <div class="trouble-card">
-                    <h3>App cannot be opened</h3>
-                    <ol>
-                        <li>Try to open the app — you'll see a security warning.</li>
-                        <li>Click OK to dismiss it.</li>
-                        <li>Open System Settings &gt; Privacy &amp; Security.</li>
-                        <li>Scroll to the bottom and click Open Anyway next to the VLyrics warning.</li>
-                        <li>Confirm if prompted.</li>
-                    </ol>
-                </div>
+            <div class="pill-switch settings-switch" role="group" aria-label="Settings screenshot tab">
+              <button type="button" class="ps-btn is-active" data-set-shot="window" aria-pressed="true">Window
+                View</button>
+              <button type="button" class="ps-btn" data-set-shot="island" aria-pressed="false">Music Island</button>
             </div>
+            <ul class="clean-list">
+              <li>Multi-display aware, with Launch at Login and an optional menu-bar icon.</li>
+              <li>Supports Reduce Motion across every transition and blur-replace effect.</li>
+              <li>Five-step guided onboarding on first launch.</li>
+            </ul>
+          </div>
+          <div class="showcase-media tilt-card">
+            <button type="button" class="zoom-btn" id="settings-zoom-btn"
+              data-lightbox-src="img/v16-settings-window.jpg"
+              data-lightbox-alt="VLyrics Settings showing Window View controls and a live Animated Mesh preview"
+              data-lightbox-caption="Native macOS Settings window showing Window View with its live preview.">
+              <img id="settings-shot-img" src="img/v16-settings-window.jpg"
+                alt="VLyrics Settings showing Window View controls and a live Animated Mesh preview" width="1080"
+                height="980" loading="lazy" decoding="async">
+            </button>
+          </div>
         </div>
+
+        <div class="ledger-wrap reveal">
+          <div class="ledger-col">
+            <h3>Supported players</h3>
+            <dl class="ledger">
+              <div>
+                <dt>Auto (Recommended)</dt>
+                <dd>Follows dedicated music apps automatically and ignores browser videos.</dd>
+              </div>
+              <div>
+                <dt>Apple Music</dt>
+                <dd>Direct integration with the native macOS desktop app.</dd>
+              </div>
+              <div>
+                <dt>Spotify</dt>
+                <dd>Direct syncing and playback control with the official Mac client.</dd>
+              </div>
+              <div>
+                <dt>Now Playing</dt>
+                <dd>YouTube Music in Safari, Chrome, or Arc, plus VLC and other apps via the bundled MediaRemote
+                  adapter.</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="ledger-col">
+            <h3>Permissions and privacy</h3>
+            <dl class="ledger">
+              <div>
+                <dt>Automation</dt>
+                <dd>Reads track title and playback position when connected directly to Apple Music or Spotify.</dd>
+              </div>
+              <div>
+                <dt>Audio Recording (Optional)</dt>
+                <dd>Powers the live Accelerate audio spectrum and audio-reactive background. Deny it and lyrics still
+                  work.</dd>
+              </div>
+              <div>
+                <dt>Network</dt>
+                <dd>Fetches lyrics from networks and checks for app updates.</dd>
+              </div>
+              <div>
+                <dt>First-launch report</dt>
+                <dd>One-time report containing only the installed version and bundle ID. <a href="privacy.html">Read the
+                    Privacy Policy</a>.</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <script>
-        // Scroll Animation for revealing sections
-        const observerOptions = { threshold: 0.3 }; // Lowered threshold for mobile view
-        const contentBoxes = document.querySelectorAll('.content-box');
+    <!-- 8. Closing Particle Constellation & Shader Download Stage -->
+    <section class="finale" id="install" aria-labelledby="finale-heading">
+      <div class="shader-backdrop finale-shader" aria-hidden="true">
+        <canvas class="warp-canvas" id="warp-cta" data-seed="15.3" data-speed="0.8"></canvas>
+        <div class="shader-scrim finale-scrim"></div>
+        <canvas class="particle-finale-canvas" id="particle-finale-canvas"></canvas>
+      </div>
 
-        const scrollObserver = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('visible');
-                }
-            });
-        }, observerOptions);
+      <div class="container finale-inner">
+        <img class="finale-icon" src="img/vlyrics-app-icon.png" alt="VLyrics app icon" width="84" height="84"
+          loading="lazy" decoding="async">
+        <h2 class="finale-title" id="finale-heading">Hear every word.</h2>
+        <p class="finale-sub">Free to download and use on macOS 26.0 (Tahoe) or later. No account, no subscription.</p>
+        <div class="finale-actions">
+          <a class="btn-pill-white btn-lg magnetic"
+            href="https://github.com/ariidjs/VLyrics-App/releases/latest/download/VLyrics.dmg">Download VLyrics.dmg</a>
+          <a class="btn-tonal btn-lg" href="https://github.com/ariidjs/VLyrics-App/releases" target="_blank"
+            rel="noopener noreferrer">All releases</a>
+          <a class="btn-tonal btn-lg" href="https://saweria.co/ariidjs" target="_blank"
+            rel="noopener noreferrer">Support on Saweria</a>
+        </div>
+      </div>
+    </section>
 
-        contentBoxes.forEach(box => scrollObserver.observe(box));
+    <!-- 9. Install Steps, Release Notes & Filterable Troubleshooting -->
+    <section class="section support" aria-labelledby="support-heading">
+      <div class="container support-grid">
+        <div class="support-left">
+          <h2 id="support-heading" class="support-title">Install and release notes</h2>
+          <ol class="steps-list">
+            <li><span class="mono step-n">1</span><span>Download <code>VLyrics.dmg</code> and drag
+                <strong>VLyrics</strong> into <code>Applications</code>.</span></li>
+            <li><span class="mono step-n">2</span><span>Complete the five-step onboarding: surfaces, backdrop, syllable
+                style, language, and player source.</span></li>
+            <li><span class="mono step-n">3</span><span>Play a song.</span></li>
+          </ol>
 
-        // Typing Effect Logic for the Notch
-        const dynamicLyricEl = document.getElementById('dynamic-lyric');
-        let currentText = "";
-        let isTyping = false;
-        let typeTimeout;
+          <div class="releases" id="updates">
+            <h3>Recent updates</h3>
+            <details class="rel" open>
+              <summary><span class="mono rel-v">v1.6.0</span><span class="rel-t">Syllable styles, interludes, guided
+                  onboarding</span><span class="rel-d">Latest build</span></summary>
+              <ul>
+                <li>Four syllable styles: Spicy, Sweep (up to 120 Hz ProMotion), Spotlight, and Minimal.</li>
+                <li>Breathing three-dot interlude cue during intros and instrumental breaks.</li>
+                <li>Redesigned syllable-first Available Lyrics picker.</li>
+                <li>Five-step onboarding for display modes, backdrop look, syllable style, language, and music source.
+                </li>
+                <li>macOS 26 motion updates, Island blur-replace transitions, depth-of-field scrolling, custom lyric
+                  text color, and adaptive marquee timing.</li>
+                <li>Auto player source option that follows dedicated music apps and ignores browsers.</li>
+                <li>M5 MacBook Air and M5 MacBook Pro notch display resolution support.</li>
+              </ul>
+            </details>
+            <details class="rel">
+              <summary><span class="mono rel-v">v1.5.0</span><span class="rel-t">Translations, romanization,
+                  click-to-seek</span><span class="rel-d">Sep 18, 2026</span></summary>
+              <ul>
+                <li>Added lyrics translation and romanized lyrics for non-Latin scripts.</li>
+                <li>Added click-the-lyrics seeking and scrollable collapsed lyrics.</li>
+                <li>Added inline offset stepper inside the island and artwork-synced collapsed color.</li>
+              </ul>
+            </details>
+            <details class="rel">
+              <summary><span class="mono rel-v">v1.4.0</span><span class="rel-t">Window Mode, fuzzy match, native
+                  Settings</span><span class="rel-d">Jul 17, 2026</span></summary>
+              <ul>
+                <li>Revamped Window Mode with frame persistence, always-on-top pinning, and native fullscreen
+                  auto-follow.</li>
+                <li>Redesigned Settings to match macOS System Settings.</li>
+                <li>Fuzzy candidate ranking and player-agnostic caching with Clear Storage.</li>
+              </ul>
+            </details>
+            <details class="rel">
+              <summary><span class="mono rel-v">v1.3.1</span><span class="rel-t">Notch auto-adjust and resolution
+                  restore</span><span class="rel-d">May 25, 2026</span></summary>
+              <ul>
+                <li>Fixed island auto-adjust position on real-notch Macs and added resolution restore on M1 and later
+                  Macs.</li>
+              </ul>
+            </details>
+            <details class="rel">
+              <summary><span class="mono rel-v">v1.3.0</span><span class="rel-t">Expanded controls and seek
+                  slider</span><span class="rel-d">May 22, 2026</span></summary>
+              <ul>
+                <li>Fixed notch conflicts, improved player connectivity, and added shuffle, repeat, and a seek slider.
+                </li>
+              </ul>
+            </details>
+            <details class="rel">
+              <summary><span class="mono rel-v">v1.2.0</span><span class="rel-t">Fullscreen idle handling</span><span
+                  class="rel-d">Apr 27, 2026</span></summary>
+              <ul>
+                <li>Fixed island idle function when entering fullscreen.</li>
+              </ul>
+            </details>
+            <details class="rel">
+              <summary><span class="mono rel-v">v1.0.0</span><span class="rel-t">VLyrics Born</span><span
+                  class="rel-d">Mar 12, 2026</span></summary>
+              <ul>
+                <li>Always-On-Top Floating Display: Never lose your lyrics behind other windows. The app hovers
+                  flawlessly over your active workspace, whether you're coding, designing, or browsing.</li>
 
-        function typeWriter(text, i) {
-            if (i < text.length) {
-                dynamicLyricEl.innerHTML += text.charAt(i);
-                typeTimeout = setTimeout(() => typeWriter(text, i + 1), 35); // Slightly faster typing for mobile
-            } else {
-                isTyping = false;
-            }
-        }
+                <li>Spatial UI Options: Customize how you view your music. Choose between the sleek look of a dynamic
+                  island, anchor it as a top menu notch, or let it float freely across your entire screen.</li>
 
-        function updateNotchText(newText) {
-            if (currentText === newText) return;
-            currentText = newText;
-            isTyping = true;
-            clearTimeout(typeTimeout);
-            dynamicLyricEl.innerHTML = "";
-            typeWriter(newText, 0);
-        }
+                <li>Player-Independent Fetching: Break free from the restrictive API limits of standard streaming
+                  platforms. By utilizing robust backend sources like the Spicy Lyrics API, the app pulls lyrics
+                  directly to your screen without relying on the music player's built-in (and often limited) tools.</li>
 
-        // Detect which section is currently in view to update the Notch text
-        const sections = document.querySelectorAll('.section');
-        const sectionObserver = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const lyric = entry.target.getAttribute('data-lyric');
-                    if (lyric) updateNotchText(lyric);
-                }
-            });
-        }, { threshold: 0.4 });
+                <li>Native macOS Integration: Designed specifically for your Mac, ensuring smooth animations, low
+                  resource
+                  usage, and a seamless fit with the Apple desktop ecosystem.</li>
 
-        sections.forEach(sec => sectionObserver.observe(sec));
-    </script>
+                <li>100% Free Forever: You already pay for your music subscription; you shouldn't have to pay a premium
+                  just to read the words. No paywalls, no hidden fees—just pure music.</li>
+              </ul>
+            </details>
+          </div>
+        </div>
+
+        <div class="support-right" id="troubleshooting">
+          <h3 class="support-subhead">Troubleshooting</h3>
+          <div class="search-field">
+            <label for="trouble-search">Filter issues</label>
+            <input type="search" id="trouble-search" placeholder="Search gatekeeper, spectrum, browser..."
+              autocomplete="off">
+          </div>
+
+          <div class="faq-list">
+            <details class="faq" open>
+              <summary>macOS says VLyrics cannot be opened</summary>
+              <div class="faq-body">
+                <ol>
+                  <li>Try opening VLyrics, then click OK to dismiss the warning.</li>
+                  <li>Open System Settings, then Privacy &amp; Security.</li>
+                  <li>Scroll down, click Open Anyway next to VLyrics, and confirm.</li>
+                </ol>
+                <p>If it still will not open, verify VLyrics is inside <code>Applications</code> and run:</p>
+                <div class="cmd-box">
+                  <code id="quarantine-cmd">xattr -dr com.apple.quarantine /Applications/VLyrics.app</code>
+                  <button type="button" class="btn-tonal copy-btn" data-copy-target="quarantine-cmd">Copy</button>
+                </div>
+              </div>
+            </details>
+            <details class="faq">
+              <summary>YouTube Music or a browser track is not detected</summary>
+              <div class="faq-body">
+                <p>The default Auto source follows dedicated music apps and ignores browsers. Open Settings, go to
+                  General, and switch Music Player Source to <strong>Now Playing</strong> for Safari, Chrome, Arc, or
+                  VLC.</p>
+              </div>
+            </details>
+            <details class="faq">
+              <summary>Lyrics are not showing</summary>
+              <div class="faq-body">
+                <p>Confirm music is playing and check Automation permission in System Settings if you selected Apple
+                  Music or Spotify directly. Reopening VLyrics also refreshes detection.</p>
+              </div>
+            </details>
+            <details class="faq">
+              <summary>Wrong song, timing drift, or stale lyrics</summary>
+              <div class="faq-body">
+                <p>Open Available Lyrics to pick a different match, or nudge the inline offset stepper
+                  for timing drift. Pause and resume to force a clean refresh.</p>
+              </div>
+            </details>
+            <details class="faq">
+              <summary>Audio spectrum is not moving</summary>
+              <div class="faq-body">
+                <p>The live visualizer and audio-reactive background require the optional Audio Recording permission in
+                  System Settings. Lyrics continue working without it.</p>
+              </div>
+            </details>
+            <details class="faq">
+              <summary>Floating bar is missing or on another screen</summary>
+              <div class="faq-body">
+                <p>Confirm it is enabled in Settings, check other desktop Spaces, or inspect Preferred Display. If
+                  hide-on-hover is on, move the cursor away from the pill.</p>
+              </div>
+            </details>
+            <details class="faq">
+              <summary>App feels stuck</summary>
+              <div class="faq-body">
+                <p>Quit VLyrics completely and launch it again. If it persists, download the latest release or <a
+                    href="https://github.com/ariidjs/VLyrics-App/issues" target="_blank" rel="noopener noreferrer">open
+                    an issue</a>.</p>
+              </div>
+            </details>
+          </div>
+
+          <p class="faq-empty" id="trouble-empty" hidden>
+            No topics match "<span id="trouble-query"></span>". Clear the filter or <a
+              href="https://github.com/ariidjs/VLyrics-App/issues" target="_blank" rel="noopener noreferrer">report a
+              bug on GitHub</a>.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-top">
+      <div class="footer-brand">
+        <img class="brand-icon" src="img/vlyrics-app-icon.png" alt="" width="28" height="28" loading="lazy"
+          decoding="async">
+        <div>
+          <p class="footer-name">VLyrics</p>
+          <p class="footer-credit">Built with ❤️ by ariidjs Devs Team. Inspired by <a
+              href="https://github.com/ddddxxx/LyricsX" target="_blank" rel="noopener noreferrer">LyricsX</a>.</p>
+        </div>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="https://github.com/ariidjs/VLyrics-App" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/ariidjs/VLyrics-App/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/ariidjs/VLyrics-App/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="https://saweria.co/ariidjs" target="_blank" rel="noopener noreferrer">Donate</a>
+      </nav>
+    </div>
+    <div class="container footer-base">
+      <p>&copy; 2026 ariidjs Devs Team.</p>
+    </div>
+  </footer>
+
+  <!-- Native accessible screenshot lightbox (solid backdrop, no blur per R-10) -->
+  <dialog class="lightbox" id="lightbox" aria-label="Screenshot preview">
+    <div class="lb-head">
+      <p class="lb-cap" id="lightbox-caption"></p>
+      <button type="button" class="btn-tonal" id="lightbox-close" aria-label="Close image preview">Close</button>
+    </div>
+    <img class="lb-img" id="lightbox-img" src="img/v16-hero-macbook.jpg" alt="" width="1528" height="955">
+  </dialog>
 </body>
 
 </html>
