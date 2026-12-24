@@ -1,16 +1,15 @@
 /* Interactive Particle Lyric Morph engine for VLyrics.
-   Samples real typography (including CJK & custom user phrases) into glowing
-   spring-physics particles with cursor vortex repulsion, click shockwaves,
-   mood-synced palettes, color-batched drawing, adaptive FPS pacing (60fps
-   active / 24fps settled), IntersectionObserver culling, and full Pause Motion
-   and prefers-reduced-motion support. */
+   Samples real typography via exact text measurement and 2x supersampling on
+   mobile screens, renders pre-cached anti-aliased luminous circular sprites
+   batched by palette bucket, runs adaptive FPS pacing (60fps active / 24fps
+   settled), culls offscreen canvases, and respects Pause Motion / reduced motion. */
 (function () {
   "use strict";
 
   const PALETTES = {
-    horizon: ["#ffffff", "#f5e9e4", "#f0a88a", "#d68d95", "#8fb6d9"],
-    afterglow: ["#ffffff", "#e5f4ff", "#5cc8ff", "#88b4ff", "#a78bfa"],
-    kaze: ["#ffffff", "#f0e8ff", "#c3a6e6", "#5cc8ff", "#9b89d9"],
+    horizon: ["#ffffff", "#fff2ec", "#f7c2ab", "#e6a3ab", "#a8ccf0"],
+    afterglow: ["#ffffff", "#eaf6ff", "#88dcff", "#7eb8ff", "#bda7ff"],
+    kaze: ["#ffffff", "#f5eeff", "#d4b8f5", "#86d8ff", "#b5a3f0"],
   };
 
   const HERO_CHAPTERS = [
@@ -36,6 +35,31 @@
     },
   ];
 
+  // Pre-render 5 tiny anti-aliased luminous dot sprites per palette so every
+  // particle renders as a smooth optical light dot (never jagged pixel blocks)
+  // without per-particle arc() tessellation cost.
+  function buildDotSprites(palette) {
+    return palette.map((hex) => {
+      const size = 20;
+      const c = document.createElement("canvas");
+      c.width = size;
+      c.height = size;
+      const g = c.getContext("2d");
+      if (!g) return null;
+      const half = size * 0.5;
+      const grad = g.createRadialGradient(half, half, 0, half, half, half);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.32, hex);
+      grad.addColorStop(0.68, hex);
+      grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(half, half, half, 0, Math.PI * 2);
+      g.fill();
+      return c;
+    });
+  }
+
   function createHeroMorph(canvas) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
@@ -43,12 +67,14 @@
     let width = 800;
     let height = 320;
     let dpr = 1;
+    let lastFontSize = 140;
     let particles = [];
     let buckets = [[], [], [], [], []];
     let ambient = [];
     let rings = [];
     let currentWord = HERO_CHAPTERS[0].word;
     let currentPalette = PALETTES.horizon;
+    let dotSprites = buildDotSprites(currentPalette);
     let paused = false;
     let visible = true;
     let autoCycle = true;
@@ -68,92 +94,137 @@
     }
 
     function initAmbient() {
-      const count = width < 600 ? 20 : 38;
+      const count = width < 600 ? 18 : 34;
       ambient = Array.from({ length: count }, (_, i) => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.28,
-        vy: -0.14 - Math.random() * 0.24,
-        r: 1.0 + Math.random() * 1.3,
-        a: 0.18 + Math.random() * 0.3,
+        vx: (Math.random() - 0.5) * 0.24,
+        vy: -0.12 - Math.random() * 0.22,
+        sz: (width < 600 ? 2.2 : 2.8) + Math.random() * 1.8,
+        a: 0.2 + Math.random() * 0.34,
         ci: i % 5,
       }));
     }
 
     function sampleTargets(word) {
-      const off = document.createElement("canvas");
-      off.width = width;
-      off.height = height;
-      const octx = off.getContext("2d");
-      if (!octx) return [];
-
       const trimmed = (word || "VLYRICS").trim();
-      const len = Math.max(1, Array.from(trimmed).length);
-      const isWideScript = /[\u3000-\u9fff\uac00-\ud7af]/.test(trimmed);
-      const widthFactor = isWideScript ? 1.18 : 0.72;
-      const maxByWidth = (width * 0.86) / (len * widthFactor);
-      const maxByHeight = height * 0.7;
-      const fontSize = Math.max(40, Math.min(196, maxByWidth, maxByHeight));
+      // Supersample 2x on mobile/tablet so thin letter stems & CJK strokes resolve cleanly
+      const sScale = width < 760 ? 2 : 1;
+      const ow = Math.round(width * sScale);
+      const oh = Math.round(height * sScale);
+      const off = document.createElement("canvas");
+      off.width = ow;
+      off.height = oh;
+      const octx = off.getContext("2d");
+      if (!octx) return { targets: [], fontSize: 80, minX: 0, maxX: width };
+
+      const family = '"SF Pro Rounded", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+      const refSize = 100 * sScale;
+      octx.font = `800 ${refSize}px ${family}`;
+      const measured = Math.max(1, octx.measureText(trimmed).width);
+      const maxWidthRatio = width < 520 ? 0.91 : 0.86;
+      const maxHeightRatio = width < 520 ? 0.66 : 0.70;
+      const fitW = (ow * maxWidthRatio / measured) * refSize;
+      const fitH = oh * maxHeightRatio;
+      const fontPx = Math.max(38 * sScale, Math.min(196 * sScale, fitW, fitH));
+      const cssFontSize = fontPx / sScale;
 
       octx.fillStyle = "#ffffff";
-      octx.font = `800 ${fontSize}px "SF Pro Rounded", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif`;
+      octx.font = `800 ${fontPx}px ${family}`;
       octx.textAlign = "center";
       octx.textBaseline = "middle";
-      octx.fillText(trimmed, width / 2, height * 0.52);
+      octx.fillText(trimmed, ow * 0.5, oh * 0.50);
 
-      const data = octx.getImageData(0, 0, width, height).data;
-      const targets = [];
-      // Balanced sampling step (~650-1050 crisp dots) keeps typography sharp at low GPU/CPU cost
-      const gap = width < 520 ? 5 : width < 960 ? 6 : 8;
+      const data = octx.getImageData(0, 0, ow, oh).data;
 
-      for (let y = 0; y < height; y += gap) {
-        for (let x = 0; x < width; x += gap) {
-          if (data[(y * width + x) * 4 + 3] > 135) {
-            targets.push({ x, y });
+      // Scan at fine base resolution first, then stride evenly if above budget so
+      // thin mobile letters and kanji get high-density subpixel fidelity without lag.
+      const baseStep = width < 520 ? 4 : (width < 760 ? 5 : (width < 1040 ? 6 : 8));
+      const raw = [];
+      let minX = width;
+      let maxX = 0;
+
+      for (let y = 0; y < oh; y += baseStep) {
+        const row = y * ow;
+        for (let x = 0; x < ow; x += baseStep) {
+          if (data[(row + x) * 4 + 3] > 120) {
+            const cx = x / sScale;
+            const cy = y / sScale;
+            raw.push({ x: cx, y: cy });
+            if (cx < minX) minX = cx;
+            if (cx > maxX) maxX = cx;
           }
         }
       }
-      return targets;
+
+      const maxPts = width < 520 ? 1180 : (width < 960 ? 1220 : 1280);
+      let targets = raw;
+      if (raw.length > maxPts) {
+        targets = [];
+        const stride = raw.length / maxPts;
+        for (let i = 0; i < maxPts; i++) {
+          targets.push(raw[Math.floor(i * stride)]);
+        }
+      }
+      return { targets, fontSize: cssFontSize, minX, maxX: Math.max(minX + 1, maxX) };
     }
 
     function morphTo(word, explode) {
       currentWord = (word || "VLYRICS").trim();
-      const targets = sampleTargets(currentWord);
+      const sampled = sampleTargets(currentWord);
+      const targets = sampled.targets;
       if (!targets.length) return;
+      lastFontSize = sampled.fontSize;
       settled = false;
 
-      for (let i = targets.length - 1; i > 0; i--) {
+      // Compute smooth horizontal color gradient indices BEFORE shuffling positions,
+      // keeping letter silhouettes bright and cohesive instead of random speckled noise.
+      const spanX = sampled.maxX - sampled.minX;
+      const coloredTargets = targets.map((t) => {
+        const u = (t.x - sampled.minX) / spanX;
+        const jitter = (Math.random() - 0.5) * 0.24;
+        const idx = Math.max(0, Math.min(4, Math.floor((u + jitter) * 5)));
+        // Boost bright core readability on compact mobile letters
+        const ci = (width < 560 && Math.random() < 0.28) ? 0 : idx;
+        return { x: t.x, y: t.y, ci };
+      });
+
+      for (let i = coloredTargets.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        const tmp = targets[i];
-        targets[i] = targets[j];
-        targets[j] = tmp;
+        const tmp = coloredTargets[i];
+        coloredTargets[i] = coloredTargets[j];
+        coloredTargets[j] = tmp;
       }
 
-      const baseSz = width < 520 ? 2.0 : width < 960 ? 2.3 : 2.75;
-      while (particles.length < targets.length) {
+      // Scale particle sprite diameter proportionally to real font height
+      const dotBase = Math.max(2.15, Math.min(4.6, lastFontSize * (width < 560 ? 0.036 : 0.025)));
+      const dotVar = dotBase * 0.32;
+
+      while (particles.length < coloredTargets.length) {
         const idx = particles.length;
-        const t = targets[idx];
+        const t = coloredTargets[idx];
         particles.push({
-          x: paused ? t.x : width * 0.5 + (Math.random() - 0.5) * width * 0.55,
-          y: paused ? t.y : height * 0.5 + (Math.random() - 0.5) * height * 0.6,
+          x: paused ? t.x : width * 0.5 + (Math.random() - 0.5) * width * 0.5,
+          y: paused ? t.y : height * 0.5 + (Math.random() - 0.5) * height * 0.55,
           vx: 0,
           vy: 0,
           tx: t.x,
           ty: t.y,
-          sz: baseSz + Math.random() * 1.15,
+          sz: dotBase + Math.random() * dotVar,
           phase: Math.random() * Math.PI * 2,
-          ci: idx % 5,
+          ci: t.ci,
         });
       }
-      if (particles.length > targets.length) {
-        particles.length = targets.length;
+      if (particles.length > coloredTargets.length) {
+        particles.length = coloredTargets.length;
       }
 
-      for (let i = 0; i < targets.length; i++) {
+      for (let i = 0; i < coloredTargets.length; i++) {
         const pt = particles[i];
-        pt.tx = targets[i].x;
-        pt.ty = targets[i].y;
-        pt.ci = i % 5;
+        pt.tx = coloredTargets[i].x;
+        pt.ty = coloredTargets[i].y;
+        pt.ci = coloredTargets[i].ci;
+        pt.sz = dotBase + (pt.phase / (Math.PI * 2)) * dotVar;
         if (paused) {
           pt.x = pt.tx;
           pt.y = pt.ty;
@@ -161,7 +232,7 @@
           pt.vy = 0;
         } else if (explode) {
           const ang = Math.atan2(pt.y - height * 0.5, pt.x - width * 0.5) + (Math.random() - 0.5) * 0.8;
-          const spd = 4.5 + Math.random() * 10;
+          const spd = (width < 560 ? 3.2 : 4.5) + Math.random() * (width < 560 ? 6.5 : 10);
           pt.vx += Math.cos(ang) * spd;
           pt.vy += Math.sin(ang) * spd;
         }
@@ -169,7 +240,7 @@
 
       rebuildBuckets();
       if (!paused && explode) {
-        rings.push({ x: width * 0.5, y: height * 0.52, r: 16, maxR: Math.min(width, height) * 0.62, a: 0.5 });
+        rings.push({ x: width * 0.5, y: height * 0.5, r: 14, maxR: Math.min(width, height) * 0.62, a: 0.5 });
       }
       if (paused) drawStatic();
     }
@@ -178,13 +249,15 @@
       if (paused) return;
       settled = false;
       rings.push({ x, y, r: 10, maxR: Math.min(width, height) * 0.72, a: 0.72 });
+      const radius = width < 560 ? 170 : 280;
+      const strength = width < 560 ? 18 : 25;
       for (let i = 0; i < particles.length; i++) {
         const pt = particles[i];
         const dx = pt.x - x;
         const dy = pt.y - y;
-        const d = Math.max(12, Math.hypot(dx, dy));
-        if (d < 280) {
-          const force = ((280 - d) / 280) * 25;
+        const d = Math.max(10, Math.hypot(dx, dy));
+        if (d < radius) {
+          const force = ((radius - d) / radius) * strength;
           pt.vx += (dx / d) * force;
           pt.vy += (dy / d) * force;
         }
@@ -193,10 +266,10 @@
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
-      const nw = Math.max(300, Math.round(rect.width));
-      const nh = Math.max(200, Math.round(rect.height));
-      // 1x backing store on wide displays cuts GPU fill/upload bandwidth 4x while keeping particle squares crisp
-      const nextDpr = nw > 700 ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
+      const nw = Math.max(280, Math.round(rect.width));
+      const nh = Math.max(168, Math.round(rect.height));
+      // Full 2x Retina DPR on mobile/tablet (<760px is still <= 280K px, smaller than 1x desktop!)
+      const nextDpr = nw < 760 ? Math.min(2, window.devicePixelRatio || 1) : 1;
       if (nw === width && nh === height && nextDpr === dpr && canvas.width === Math.round(nw * nextDpr)) return;
       width = nw;
       height = nh;
@@ -208,22 +281,31 @@
       morphTo(currentWord, false);
     }
 
+    function drawDot(sprite, x, y, sz) {
+      const half = sz * 0.5;
+      if (sprite) {
+        ctx.drawImage(sprite, x - half, y - half, sz, sz);
+      } else {
+        ctx.fillRect(x - half * 0.7, y - half * 0.7, sz * 0.7, sz * 0.7);
+      }
+    }
+
     function drawStatic() {
       ctx.clearRect(0, 0, width, height);
       for (let i = 0; i < ambient.length; i++) {
         const a = ambient[i];
         ctx.globalAlpha = a.a;
-        ctx.fillStyle = currentPalette[a.ci];
-        ctx.fillRect(a.x, a.y, a.r * 1.6, a.r * 1.6);
+        drawDot(dotSprites[a.ci], a.x, a.y, a.sz);
       }
       ctx.globalAlpha = 1;
       for (let c = 0; c < buckets.length; c++) {
         const list = buckets[c];
+        const sprite = dotSprites[c];
         if (!list.length) continue;
         ctx.fillStyle = currentPalette[c];
         for (let i = 0; i < list.length; i++) {
           const pt = list[i];
-          ctx.fillRect(pt.tx - pt.sz * 0.5, pt.ty - pt.sz * 0.5, pt.sz, pt.sz);
+          drawDot(sprite, pt.tx, pt.ty, pt.sz);
         }
       }
     }
@@ -231,7 +313,7 @@
     function step(nowMs) {
       if (!visible || paused) return;
 
-      // Cap at 60fps during active interaction/morphs, throttle to 24fps when settled
+      // 60fps during active morph/interaction, throttled to 24fps when settled
       const minInterval = (pointer.active || rings.length > 0 || !settled) ? 16 : 41;
       if (nowMs - lastDrawTs < minInterval) return;
       const dt = Math.min(0.05, Math.max(0.008, (nowMs - (lastDrawTs || nowMs)) / 1000));
@@ -249,7 +331,6 @@
         }
       }
 
-      // Fast GPU clearRect avoids expensive full-canvas destination-out readback
       ctx.clearRect(0, 0, width, height);
 
       // Ambient drifting stardust
@@ -262,15 +343,14 @@
         if (a.x < -6) a.x = width + 6;
         if (a.x > width + 6) a.x = -6;
         ctx.globalAlpha = a.a;
-        ctx.fillStyle = currentPalette[a.ci];
-        ctx.fillRect(a.x, a.y, a.r * 1.6, a.r * 1.6);
+        drawDot(dotSprites[a.ci], a.x, a.y, a.sz);
       }
       ctx.globalAlpha = 1;
 
       // Expanding acoustic shockwave rings
       for (let i = rings.length - 1; i >= 0; i--) {
         const rg = rings[i];
-        rg.r += dt * 420;
+        rg.r += dt * (width < 560 ? 300 : 420);
         rg.a -= dt * 1.15;
         if (rg.a <= 0 || rg.r >= rg.maxR) {
           rings.splice(i, 1);
@@ -280,19 +360,21 @@
         ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
         ctx.strokeStyle = currentPalette[2];
         ctx.globalAlpha = Math.max(0, rg.a);
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.5;
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
 
-      // Spring physics + batched color drawing (5 fillStyle calls per frame instead of 1000+)
-      const repulseR = width < 600 ? 78 : 112;
+      // Spring physics + batched luminous sprite drawing
+      const repulseR = width < 600 ? 64 : 112;
       const damp = Math.pow(0.81, stepScale);
-      const spring = 0.072 * stepScale;
+      const spring = 0.078 * stepScale;
+      const breathAmp = Math.max(0.4, Math.min(1.25, lastFontSize * 0.0072));
       let maxEnergy = 0;
 
       for (let c = 0; c < buckets.length; c++) {
         const list = buckets[c];
+        const sprite = dotSprites[c];
         if (!list.length) continue;
         ctx.fillStyle = currentPalette[c];
 
@@ -304,13 +386,13 @@
             const d2 = dx * dx + dy * dy;
             if (d2 < repulseR * repulseR && d2 > 0.01) {
               const d = Math.sqrt(d2);
-              const push = ((repulseR - d) / repulseR) * 10.5;
+              const push = ((repulseR - d) / repulseR) * (width < 600 ? 8.0 : 10.5);
               pt.vx += (dx / d) * push - (dy / d) * push * 0.28 + pointer.vx * 0.12;
               pt.vy += (dy / d) * push + (dx / d) * push * 0.28 + pointer.vy * 0.12;
             }
           }
 
-          const breathY = Math.sin(nowSec * 2.1 + pt.phase + pt.tx * 0.015) * 1.3;
+          const breathY = Math.sin(nowSec * 2.1 + pt.phase + pt.tx * 0.018) * breathAmp;
           pt.vx += (pt.tx - pt.x) * spring;
           pt.vy += (pt.ty + breathY - pt.y) * spring;
           pt.vx *= damp;
@@ -321,12 +403,10 @@
           const spd = Math.abs(pt.vx) + Math.abs(pt.vy);
           if (spd > maxEnergy) maxEnergy = spd;
 
-          const half = pt.sz * 0.5;
-          ctx.fillRect(pt.x - half, pt.y - half, pt.sz, pt.sz);
-          // Lightweight motion tail only when particle is flying fast during morph or swirl
+          drawDot(sprite, pt.x, pt.y, pt.sz);
           if (spd > 2.4) {
-            ctx.globalAlpha = 0.36;
-            ctx.fillRect(pt.x - pt.vx * 1.1 - half, pt.y - pt.vy * 1.1 - half, pt.sz * 0.85, pt.sz * 0.85);
+            ctx.globalAlpha = 0.34;
+            drawDot(sprite, pt.x - pt.vx * 1.05, pt.y - pt.vy * 1.05, pt.sz * 0.82);
             ctx.globalAlpha = 1;
           }
         }
@@ -353,6 +433,12 @@
       pointer.active = false;
     });
 
+    canvas.addEventListener("pointerup", () => {
+      if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
+        pointer.active = false;
+      }
+    });
+
     canvas.addEventListener("pointerdown", (ev) => {
       const rect = canvas.getBoundingClientRect();
       pulseAt(ev.clientX - rect.left, ev.clientY - rect.top);
@@ -377,6 +463,7 @@
       },
       setPalette(key) {
         currentPalette = PALETTES[key] || PALETTES.horizon;
+        dotSprites = buildDotSprites(currentPalette);
         if (paused) drawStatic();
       },
       selectChapter(idx) {
@@ -395,32 +482,34 @@
         onChapterChange = fn;
       },
       getStats() {
-        return { word: currentWord, count: particles.length, width, height };
+        return { word: currentWord, count: particles.length, width, height, dpr, fontSize: Math.round(lastFontSize) };
       },
     };
   }
 
-  // Lightweight ambient constellation field for the closing download stage (28fps, 1x DPR)
+  // Lightweight ambient constellation field for the closing download stage (28fps)
   function createFinaleConstellation(canvas) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     let width = 800;
     let height = 420;
+    let dpr = 1;
     let dots = [];
     let palette = PALETTES.horizon;
+    let sprites = buildDotSprites(palette);
     let paused = false;
     let visible = false;
     let lastDrawTs = 0;
     const pointer = { x: -999, y: -999, active: false };
 
     function seed() {
-      const count = width < 600 ? 36 : 64;
+      const count = width < 600 ? 34 : 60;
       dots = Array.from({ length: count }, (_, i) => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.48,
-        vy: -0.22 - Math.random() * 0.36,
-        sz: 1.8 + Math.random() * 1.8,
+        vx: (Math.random() - 0.5) * 0.44,
+        vy: -0.2 - Math.random() * 0.34,
+        sz: (width < 600 ? 2.6 : 3.2) + Math.random() * 2.4,
         a: 0.28 + Math.random() * 0.52,
         ci: i % 5,
       }));
@@ -430,8 +519,10 @@
       const rect = canvas.getBoundingClientRect();
       width = Math.max(300, Math.round(rect.width));
       height = Math.max(260, Math.round(rect.height));
-      canvas.width = width;
-      canvas.height = height;
+      dpr = width < 760 ? Math.min(2, window.devicePixelRatio || 1) : 1;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       seed();
       draw();
     }
@@ -440,9 +531,10 @@
       ctx.clearRect(0, 0, width, height);
       for (let i = 0; i < dots.length; i++) {
         const d = dots[i];
+        const sp = sprites[d.ci];
         ctx.globalAlpha = d.a;
-        ctx.fillStyle = palette[d.ci];
-        ctx.fillRect(d.x, d.y, d.sz, d.sz);
+        const half = d.sz * 0.5;
+        if (sp) ctx.drawImage(sp, d.x - half, d.y - half, d.sz, d.sz);
       }
       ctx.globalAlpha = 1;
     }
@@ -492,6 +584,7 @@
       setPaused(p) { paused = p; if (p) draw(); },
       setPalette(key) {
         palette = PALETTES[key] || PALETTES.horizon;
+        sprites = buildDotSprites(palette);
         draw();
       },
     };
@@ -563,7 +656,7 @@
     pulseCenter() {
       if (!hero) return;
       const s = hero.getStats();
-      hero.pulseAt(s.width * 0.5, s.height * 0.52);
+      hero.pulseAt(s.width * 0.5, s.height * 0.5);
     },
     onChapterChange(fn) {
       if (hero) hero.setOnChapterChange(fn);
